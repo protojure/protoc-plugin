@@ -1435,7 +1435,7 @@
 ;-----------------------------------------------------------------------------
 ; FieldDescriptorProto
 ;-----------------------------------------------------------------------------
-(defrecord FieldDescriptorProto [label json-name name oneof-index number type-name type options extendee default-value]
+(defrecord FieldDescriptorProto [label json-name name oneof-index number type-name type options extendee default-value proto3-optional]
   pb/Writer
 
   (serialize [this os]
@@ -1448,8 +1448,10 @@
     (write-FieldDescriptorProto-Type 5  {:optimize true} (:type this) os)
     (write-embedded 8 (:options this) os)
     (write-String 2  {:optimize true} (:extendee this) os)
-    (write-String 7  {:optimize true} (:default-value this) os)))
+    (write-String 7  {:optimize true} (:default-value this) os)
+    (write-Bool 17  {:optimize true} (:proto3-optional this) os)))
 
+(s/def :com.google.protobuf.messages.FieldDescriptorProto/proto3-optional boolean?)
 (s/def :com.google.protobuf.messages.FieldDescriptorProto/label (s/or :keyword keyword? :int int?))
 (s/def :com.google.protobuf.messages.FieldDescriptorProto/json-name string?)
 (s/def :com.google.protobuf.messages.FieldDescriptorProto/name string?)
@@ -1460,8 +1462,8 @@
 
 (s/def :com.google.protobuf.messages.FieldDescriptorProto/extendee string?)
 (s/def :com.google.protobuf.messages.FieldDescriptorProto/default-value string?)
-(s/def ::FieldDescriptorProto-spec (s/keys :opt-un [:com.google.protobuf.messages.FieldDescriptorProto/label :com.google.protobuf.messages.FieldDescriptorProto/json-name :com.google.protobuf.messages.FieldDescriptorProto/name :com.google.protobuf.messages.FieldDescriptorProto/oneof-index :com.google.protobuf.messages.FieldDescriptorProto/number :com.google.protobuf.messages.FieldDescriptorProto/type-name :com.google.protobuf.messages.FieldDescriptorProto/type :com.google.protobuf.messages.FieldDescriptorProto/extendee :com.google.protobuf.messages.FieldDescriptorProto/default-value]))
-(def FieldDescriptorProto-defaults {:label (FieldDescriptorProto-Label-val2label 0) :json-name "" :name "" :number 0 :type-name "" :type (FieldDescriptorProto-Type-val2label 0) :extendee "" :default-value ""})
+(s/def ::FieldDescriptorProto-spec (s/keys :opt-un [:com.google.protobuf.messages.FieldDescriptorProto/label :com.google.protobuf.messages.FieldDescriptorProto/json-name :com.google.protobuf.messages.FieldDescriptorProto/name :com.google.protobuf.messages.FieldDescriptorProto/oneof-index :com.google.protobuf.messages.FieldDescriptorProto/number :com.google.protobuf.messages.FieldDescriptorProto/type-name :com.google.protobuf.messages.FieldDescriptorProto/type :com.google.protobuf.messages.FieldDescriptorProto/extendee :com.google.protobuf.messages.FieldDescriptorProto/default-value :com.google.protobuf.messages.FieldDescriptorProto/proto3-optional]))
+(def FieldDescriptorProto-defaults {:label (FieldDescriptorProto-Label-val2label 0) :json-name "" :name "" :number 0 :type-name "" :type (FieldDescriptorProto-Type-val2label 0) :extendee "" :default-value "" :proto3-optional false})
 
 (defn cis->FieldDescriptorProto
   "CodedInputStream to FieldDescriptorProto"
@@ -1479,6 +1481,7 @@
                     8 [:options (ecis->FieldOptions is)]
                     2 [:extendee (cis->String is)]
                     7 [:default-value (cis->String is)]
+                    17 [:proto3-optional (cis->Bool is)]
 
                     [index (cis->undefined tag is)]))
                 is)

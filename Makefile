@@ -19,7 +19,7 @@ PROTOS += $(wildcard resources/testdata/*.proto)
 
 all: scan test test-example bin
 
-testdata: resources/testdata/protoc.request resources/testdata/toaster.protoc.request
+testdata: resources/testdata/protoc.request resources/testdata/toaster.protoc.request resources/testdata/optional.protoc.request
 
 scan:
 	$(LEIN) cljfmt check
@@ -57,6 +57,13 @@ resources/testdata/toaster.protoc.request: $(PROTOS) Makefile
         --plugin=$(CURDIR)/tools/protoc-gen-reqcapture \
 				--proto_path=$(CURDIR)/resources/testdata \
 				toaster.proto
+
+resources/testdata/optional.protoc.request: $(PROTOS) Makefile
+	REQCAPTURE_OUTPUT=$@ protoc \
+        --reqcapture_out=grpc-server,grpc-client:. \
+        --plugin=$(CURDIR)/tools/protoc-gen-reqcapture \
+				--proto_path=$(CURDIR)/resources/testdata \
+				optional.proto
 
 clean:
 	@echo "Cleaning up.."

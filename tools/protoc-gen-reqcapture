@@ -13,3 +13,8 @@
 OUTPUT=${REQCAPTURE_OUTPUT:-protoc.request}
 
 cat > $OUTPUT
+
+# Answer with a CodeGeneratorResponse that carries only
+# supported_features = FEATURE_PROTO3_OPTIONAL (field 2, varint 1), so that
+# protoc also lets us capture proto3 files that declare `optional` fields.
+printf '\x10\x01'

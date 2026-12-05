@@ -85,7 +85,7 @@
 ;;   :ofields {}}`
 ;;
 ;;-------------------------------------------------------------------
-(deftype Field [^String tag ^String name ^ValueType type ^Boolean isnested ^Boolean ismap ^Integer oindex ^ArrayList ofields ^String oparentname])
+(deftype Field [^String tag ^String name ^ValueType type ^Boolean isnested ^Boolean ismap ^Integer oindex ^ArrayList ofields ^String oparentname ^Boolean optional])
 
 ;;-------------------------------------------------------------------
 ;; Define a wrapper type for Field above, providing the top-level name
@@ -315,10 +315,10 @@
 ;;-------------------------------------------------------------------
 ;; Create a new instance of ->Field
 ;;-------------------------------------------------------------------
-(defn- new-field [{:keys [tag name isnested ismap oindex ofields oparentname] {:keys [embedded repeated builtin packable type ns default spec]} :type}]
+(defn- new-field [{:keys [tag name isnested ismap oindex ofields oparentname optional] {:keys [embedded repeated builtin packable type ns default spec]} :type}]
   (let [cljname (util/clojurify-name name)
         t (->ValueType embedded repeated builtin packable ns type default spec)]
-    (vector cljname (->Field tag cljname t isnested ismap oindex ofields oparentname))))
+    (vector cljname (->Field tag cljname t isnested ismap oindex ofields oparentname (boolean optional)))))
 
 ;;-------------------------------------------------------------------
 ;; Builds a statement for a msg::field
@@ -344,6 +344,7 @@
     (new-field {:tag (str number)
                 :isnested isnested
                 :name name
+                :optional (:proto3-optional field)
                 :ismap ismap
                 :oindex (oneof/get-index oneofdecl field)
                 :ofields ofs
@@ -424,6 +425,25 @@
   (mapv #(assoc % :fields (update-msg-with-map-attr msgs %)) msgs))
 
 ;;-------------------------------------------------------------------
+;; A proto3 `optional` field is not a member of a oneof
+;;-------------------------------------------------------------------
+;; protoc describes `optional int32 x = 1;` in a proto3 file as a
+;; field with :proto3-optional true that is the only member of a
+;; SYNTHETIC oneof named "_x". The synthetic oneof exists for
+;; reflection only: generated code must treat the field as a plain
+;; singular field with explicit presence, never as a oneof container.
+;;
+;; We therefore drop the :oneof-index of such a field, which keeps it
+;; out of the oneof handling entirely. The :proto3-optional flag stays
+;; on the field and becomes Field.optional, which the template reads
+;; to give the field presence: no default on read, and written
+;; whenever it is set, its zero value included.
+;;-------------------------------------------------------------------
+(defn proto3-optional->field [{:keys [proto3-optional] :as field}]
+  (cond-> field
+    (true? proto3-optional) (dissoc :oneof-index)))
+
+;;-------------------------------------------------------------------
 ;; Traverse the AST and collect all message entries, correcting for context
 ;;-------------------------------------------------------------------
 (defn- traverse-nested-msgs
@@ -439,7 +459,7 @@
          ismap (get-in msg [:options :map-entry])]
      (conj nested
            {:name (str parent-context name)
-            :fields (:field msg)
+            :fields (map proto3-optional->field (:field msg))
             :oneofdecl (:oneof-decl msg)
             :ismap ismap}))))
 
