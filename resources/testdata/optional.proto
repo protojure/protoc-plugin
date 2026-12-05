@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package com.example.optional;
+
+// Exercises proto3 `optional` fields (explicit presence).
+//
+// protoc describes each `optional` field below as the only member of a
+// synthetic oneof. The generated code must treat it as a plain singular
+// field that tracks presence, and must leave the real oneof alone.
+
+enum Color {
+  COLOR_UNSPECIFIED = 0;
+  COLOR_RED = 1;
+}
+
+message Inner {
+  string s = 1;
+}
+
+message Presence {
+  // implicit presence: reads back as the default when unset
+  int32 plain = 1;
+
+  // explicit presence: reads back as nil when unset, and survives a
+  // round-trip when set to its zero value
+  optional int32 count = 2;
+  optional string label = 3;
+  optional bool flag = 4;
+  optional Color color = 5;
+  optional double ratio = 6;
+  optional Inner inner = 7;
+
+  // a real oneof next to the synthetic ones
+  oneof choice {
+    string name = 8;
+    int32 number = 9;
+  }
+}

@@ -37,7 +37,8 @@
     ;; Ensure we start fresh
     (fs/delete-dir output-dir)
     (generate-sample output-dir "testdata/protoc.request")
-    (generate-sample output-dir "testdata/toaster.protoc.request"))
+    (generate-sample output-dir "testdata/toaster.protoc.request")
+    (generate-sample output-dir "testdata/optional.protoc.request"))
 
   ;; JIT-require our 'com.example' namespaces now that they are available
   (require '[com.example.addressbook :as addressbook] :reload
@@ -48,7 +49,8 @@
            '[com.example.enum_proto :as enum-proto] :reload
            '[com.example.enum_proto2 :as enum-proto2] :reload
            '[com.example.enum_proto3 :as enum-proto3] :reload
-           '[grpc.gateway.protoc_gen_openapiv2.options :as openapi] :reload))
+           '[grpc.gateway.protoc_gen_openapiv2.options :as openapi] :reload
+           '[com.example.optional :as optional] :reload))
 
 (generate-and-load-samples)
 
@@ -119,6 +121,69 @@
                :seconds {:s "secondstr"}
                :eo {:s "eos"}
                :e :e1})))
+
+;;-- proto3 `optional` fields: protoc describes each one as the only member of a synthetic oneof.
+;;-- They must behave as plain singular fields with explicit presence.
+(deftest proto3-optional-feature-test
+  (testing "The plugin announces FEATURE_PROTO3_OPTIONAL, without which protoc refuses the file"
+    (let [{:keys [supported-features]} (->> (io/resource "testdata/optional.protoc.request")
+                                            io/input-stream
+                                            main/decode-request
+                                            (generate))]
+      (is (= 1 supported-features))))
+  (testing "The announcement survives the response encoding"
+    (let [in (io/input-stream (io/resource "testdata/optional.protoc.request"))
+          out (ByteArrayOutputStream.)]
+      (is (nil? (main/execute in out)))
+      (is (= 1 (-> (.toByteArray out)
+                   com.google.protobuf.compiler/pb->CodeGeneratorResponse
+                   :supported-features))))))
+
+(deftest proto3-optional-unset-test
+  (testing "An unset optional field has no value, while an unset plain field takes its default"
+    (let [msg (-> (optional/new-Presence {}) ->pb optional/pb->Presence)]
+      (is (= 0 (:plain msg)))
+      (is (nil? (:count msg)))
+      (is (nil? (:label msg)))
+      (is (nil? (:flag msg)))
+      (is (nil? (:color msg)))
+      (is (nil? (:ratio msg)))
+      (is (nil? (:inner msg)))
+      (is (nil? (:choice msg)))))
+  (testing "An unset optional field writes nothing to the wire"
+    (is (zero? (count (->pb (optional/new-Presence {})))))))
+
+(deftest proto3-optional-zero-value-test
+  (testing "An optional field set to its zero value is written, and read back as set"
+    (let [msg (-> (optional/new-Presence {:count 0 :label "" :flag false :color :color-unspecified :ratio 0.0})
+                  ->pb
+                  optional/pb->Presence)]
+      (is (= 0 (:count msg)))
+      (is (= "" (:label msg)))
+      (is (false? (:flag msg)))
+      (is (= :color-unspecified (:color msg)))
+      (is (= 0.0 (:ratio msg)))))
+  (testing "On the wire: a zero optional field is present, a zero plain field is not"
+    (is (= [0x10 0] (vec (->pb (optional/new-Presence {:count 0})))))
+    (is (zero? (count (->pb (optional/new-Presence {:plain 0})))))))
+
+(deftest proto3-optional-roundtrip-test
+  (testing "Set optional fields round-trip next to a real oneof"
+    (pbverify optional/new-Presence
+              optional/pb->Presence
+              {:plain 1
+               :count 2
+               :label "label"
+               :flag true
+               :color :color-red
+               :ratio 1.5
+               :inner {:s "inner"}
+               :choice {:name "a name"}}))
+  (testing "An optional field is a plain key, never a synthetic oneof container"
+    (let [msg (-> (optional/new-Presence {:count 7}) ->pb optional/pb->Presence)]
+      (is (= 7 (:count msg)))
+      (is (= #{:plain :count :label :flag :color :ratio :inner :choice}
+             (set (keys msg)))))))
 
 (deftest e2e-test
   (testing "End-to-end testing for AllThings type"

@@ -148,17 +148,19 @@
 ;-----------------------------------------------------------------------------
 ; CodeGeneratorResponse
 ;-----------------------------------------------------------------------------
-(defrecord CodeGeneratorResponse [error file]
+(defrecord CodeGeneratorResponse [error supported-features file]
   pb/Writer
 
   (serialize [this os]
     (write-String 1  {:optimize true} (:error this) os)
+    (write-UInt64 2  {:optimize true} (:supported-features this) os)
     (write-repeated write-embedded 15 (:file this) os)))
 
 (s/def :com.google.protobuf.compiler.messages.CodeGeneratorResponse/error string?)
+(s/def :com.google.protobuf.compiler.messages.CodeGeneratorResponse/supported-features int?)
 
-(s/def ::CodeGeneratorResponse-spec (s/keys :opt-un [:com.google.protobuf.compiler.messages.CodeGeneratorResponse/error]))
-(def CodeGeneratorResponse-defaults {:error "" :file []})
+(s/def ::CodeGeneratorResponse-spec (s/keys :opt-un [:com.google.protobuf.compiler.messages.CodeGeneratorResponse/error :com.google.protobuf.compiler.messages.CodeGeneratorResponse/supported-features]))
+(def CodeGeneratorResponse-defaults {:error "" :supported-features 0 :file []})
 
 (defn cis->CodeGeneratorResponse
   "CodedInputStream to CodeGeneratorResponse"
@@ -167,6 +169,7 @@
                 (fn [tag index]
                   (case index
                     1 [:error (cis->String is)]
+                    2 [:supported-features (cis->UInt64 is)]
                     15 [:file (cis->repeated ecis->CodeGeneratorResponse-File is)]
 
                     [index (cis->undefined tag is)]))
