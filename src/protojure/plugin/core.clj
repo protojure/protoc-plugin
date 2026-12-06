@@ -20,6 +20,16 @@
 ;; of the strings grpc-server,grpc-client in the `protoc --plugin`
 ;; string.
 ;;-------------------------------------------------------------------
+;;-------------------------------------------------------------------
+;; The CodeGeneratorResponse.Feature bits we announce to protoc.
+;;
+;; protoc refuses to hand a proto3 file with `optional` fields to a
+;; plugin that does not announce FEATURE_PROTO3_OPTIONAL (bit 1).
+;;-------------------------------------------------------------------
+(def feature-proto3-optional 1)
+
+(def supported-features feature-proto3-optional)
+
 (defn generate [{:keys [file-to-generate proto-file parameter] :as config}]
   (let [protos (ast/new proto-file)
         pkgs (distinct (ast/deps-2-pkg proto-file file-to-generate))]
@@ -32,4 +42,4 @@
                         (cond-> (true? client) (conj "grpc-client")))
           impls (->> (cartesian-product pkgs templates)
                      (mapcat (partial apply generate-impl protos)))]
-      {:file impls})))
+      {:file impls :supported-features supported-features})))
