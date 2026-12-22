@@ -21,8 +21,9 @@
                  [org.clojure/math.combinatorics "0.1.6"]
                  [org.clojure/tools.cli "1.0.214"]]
   :main ^:skip-aot protojure.plugin.main
+  ;; lein-bin writes to :target-path, which is already "target". A :bin-path of
+  ;; "target" makes it copy the file onto itself and leaves it empty.
   :bin {:name "protoc-gen-clojure"
-        :bin-path "target"
         :bootclasspath false}
   :target-path "target/%s"
   :pedantic? :warn
