@@ -34,14 +34,20 @@ test:
 
 bin: $(OUTPUT)
 
+# lein-bin starts the file with a sh/cmd polyglot line and no shebang, so execve
+# refuses it when protoc is given an explicit --plugin path.
 $(OUTPUT): $(SRCS) Makefile project.clj
 	@$(LEIN) bin
+	(printf "#!/bin/sh\n"; cat $@) > $@.tmp
+	chmod +x $@.tmp
+	mv $@.tmp $@
 
 $(PREFIX)$(BINDIR):
 	mkdir -p $@
 
 install: $(OUTPUT) $(PREFIX)$(BINDIR)
-	cp $(OUTPUT) $(PREFIX)$(BINDIR)
+	cp $(OUTPUT) $(PREFIX)$(BINDIR)/$(NAME)
+	chmod +x $(PREFIX)$(BINDIR)/$(NAME)
 
 resources/testdata/protoc.request: $(PROTOS) Makefile
 	REQCAPTURE_OUTPUT=$@ protoc \
